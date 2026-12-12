@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>A11yGuard — Free WCAG 2.2 Contrast Checker &amp; Figma Accessibility Audit Plugin</title>
+<meta name="description" content="Audit Figma designs for WCAG 2.2 & ADA compliance in one click. Check color contrast, 24px/44px touch targets, apply hue-preserving auto-fixes, and export client-ready PDF audit reports. $29 one-time." />
+<style>
+  :root {
+    --bg: #070d19;
+    --card: #0f172a;
+    --card-2: #162238;
+    --border: #233351;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --brand: #3b82f6;
+    --brand-2: #06b6d4;
+    --ok: #22c55e;
+    --crit: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top right, #112240 0%, var(--bg) 52%);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  a { color: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 0; border-bottom: 1px solid rgba(148,163,184,0.12);
+  }
+  .logo-row { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; }
+  .logo-badge {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--brand), var(--brand-2));
+    display: grid; place-items: center; font-size: 13px; color: #fff;
+  }
+  .nav-cta { display: flex; gap: 10px; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 11px 18px; border-radius: 10px; font-weight: 700; font-size: 14px;
+    text-decoration: none; cursor: pointer; border: none; transition: transform 0.12s, background 0.15s;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-primary { background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff; }
+  .btn-outline { background: var(--card); border: 1px solid var(--border); color: var(--text); }
+
+  .hero { padding: 54px 0 38px; text-align: center; }
+  .eyebrow {
+    display: inline-block; padding: 5px 12px; border-radius: 999px;
+    background: rgba(59,130,246,0.14); border: 1px solid rgba(59,130,246,0.35);
+    color: #93c5fd; font-size: 12px; font-weight: 700; margin-bottom: 16px;
+  }
+  h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.08; margin: 0 auto 16px; max-width: 820px; letter-spacing: -0.025em; }
+  .sub { color: var(--muted); font-size: 17px; max-width: 660px; margin: 0 auto 26px; }
+  .hero-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+  .tool-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+    padding: 26px; margin: 36px auto 52px; box-shadow: 0 24px 60px rgba(0,0,0,0.35);
+  }
+  .tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: stretch; }
+  @media (max-width: 780px) { .tool-grid { grid-template-columns: 1fr; } }
+  .picker-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+  .color-input-wrap {
+    display: flex; align-items: center; gap: 8px;
+    background: #070d19; border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px;
+  }
+  .color-input-wrap input[type="color"] { width: 32px; height: 32px; border: none; background: transparent; cursor: pointer; }
+  .color-input-wrap input[type="text"] {
+    width: 100%; background: transparent; border: none; color: var(--text);
+    font-family: ui-monospace, monospace; font-size: 15px; font-weight: 700; outline: none;
+  }
+  .preview-box {
+    border-radius: 14px; padding: 24px; border: 1px solid rgba(255,255,255,0.12);
+    display: flex; flex-direction: column; justify-content: space-between; min-height: 220px;
+  }
+  .ratio-big { font-size: 46px; font-weight: 900; letter-spacing: -0.03em; line-height: 1; }
+  .badges { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 14px; }
+  .badge {
+    padding: 8px 10px; border-radius: 8px; font-size: 12px; font-weight: 700;
+    display: flex; justify-content: space-between; align-items: center;
+    background: #070d19; border: 1px solid var(--border);
+  }
+  .pass { color: #4ade80; }
+  .fail { color: #f87171; }
+  .fix-strip {
+    margin-top: 16px; padding: 14px; border-radius: 10px;
+    background: var(--card-2); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+
+  .section { padding: 42px 0; }
+  .section h2 { font-size: 28px; margin: 0 0 10px; text-align: center; }
+  .section-lead { text-align: center; color: var(--muted); max-width: 620px; margin: 0 auto 30px; }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+  .feat {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px;
+  }
+  .feat h3 { margin: 0 0 8px; font-size: 16px; }
+  .feat p { margin: 0; font-size: 14px; color: var(--muted); }
+
+  .pricing { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; max-width: 780px; margin: 0 auto; }
+  .plan {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 26px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 18px;
+  }
+  .plan.pro { border-color: #3b82f6; box-shadow: 0 0 0 1px rgba(59,130,246,0.4), 0 18px 40px rgba(37,99,235,0.18); }
+  .price { font-size: 38px; font-weight: 900; margin: 8px 0; }
+  .price span { font-size: 14px; font-weight: 600; color: var(--muted); }
+  .plan ul { margin: 0; padding-left: 18px; color: #cbd5e1; display: grid; gap: 8px; font-size: 14px; }
+
+  footer {
+    border-top: 1px solid rgba(148,163,184,0.12); padding: 28px 0 40px;
+    text-align: center; color: var(--muted); font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo-row">
+      <div class="logo-badge">A11y</div>
+      <span>A11yGuard</span>
+    </div>
+    <div class="nav-cta">
+      <a href="#checker" class="btn btn-outline">Free Contrast Tool</a>
+      <a id="navBuyBtn" href="#pricing" class="btn btn-primary">Get Figma Plugin — $29</a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="eyebrow">WCAG 2.2 AA/AAA &amp; ADA Audit Plugin for Figma</div>
+    <h1>Catch Accessibility Failures in Figma Before Clients or Legal Audits Do</h1>
+    <p class="sub">
+      Scan frames or full pages for WCAG 2.2 color contrast, 24px/44px touch targets, and readability. Fix failing colors in 1 click without losing your brand hue — and export client-ready HTML/PDF compliance reports.
+    </p>
+    <div class="hero-actions">
+      <a id="heroFigmaBtn" href="#pricing" class="btn btn-primary">Install Free on Figma Community</a>
+      <a id="heroProBtn" href="#pricing" class="btn btn-outline">Unlock Pro ($29 One-Time · No Subscription)</a>
+    </div>
+  </section>
+
+  <section id="checker" class="tool-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:18px;">
+      <div>
+        <h2 style="margin:0; font-size:20px; text-align:left;">Free WCAG 2.2 Contrast Checker + Hue-Preserving Auto-Fix</h2>
+        <div style="color:var(--muted); font-size:13px;">Test the exact auto-fix algorithm used inside the A11yGuard Figma plugin.</div>
+      </div>
+      <button id="swapBtn" class="btn btn-outline" style="padding:7px 12px; font-size:12px;">Swap Colors</button>
+    </div>
+
+    <div class="tool-grid">
+      <div>
+        <div class="picker-row">
+          <div class="field">
+            <label for="fgHex">Foreground / Text Color</label>
+            <div class="color-input-wrap">
+              <input id="fgPicker" type="color" value="#60A5FA" />
+              <input id="fgHex" type="text" value="#60A5FA" maxlength="7" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="bgHex">Background Color</label>
+            <div class="color-input-wrap">
+              <input id="bgPicker" type="color" value="#FFFFFF" />
+              <input id="bgHex" type="text" value="#FFFFFF" maxlength="7" />
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:baseline; justify-content:space-between; margin-top:10px;">
+          <div>
+            <div style="font-size:12px; color:var(--muted); font-weight:700; text-transform:uppercase;">Contrast Ratio</div>
+            <div id="ratioVal" class="ratio-big">2.54:1</div>
+          </div>
+          <div id="overallPill" style="font-size:12px; font-weight:800; padding:6px 12px; border-radius:999px; background:rgba(239,68,68,0.18); color:#fca5a5;">FAILS AA</div>
+        </div>
+
+        <div class="badges">
+          <div class="badge"><span>Normal Text AA (4.5:1)</span><b id="bNormAA" class="fail">FAIL</b></div>
+          <div class="badge"><span>Normal Text AAA (7.0:1)</span><b id="bNormAAA" class="fail">FAIL</b></div>
+          <div class="badge"><span>Large Text AA (3.0:1)</span><b id="bLargeAA" class="fail">FAIL</b></div>
+          <div class="badge"><span>UI / Icons AA (3.0:1)</span><b id="bUiAA" class="fail">FAIL</b></div>
+        </div>
+
+        <div class="fix-strip">
+          <div style="font-size:13px;">
+            <strong style="display:block;">Nearest Brand-Safe Fix:</strong>
+            <span id="fixHint" style="color:var(--muted);">Click to adjust lightness while preserving your exact hue.</span>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button id="fixAABtn" class="btn btn-primary" style="padding:8px 12px; font-size:12px;">Auto-Fix AA</button>
+            <button id="fixAAABtn" class="btn btn-outline" style="padding:8px 12px; font-size:12px;">Auto-Fix AAA</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="livePreview" class="preview-box" style="background:#FFFFFF; color:#60A5FA;">
+        <div>
+          <div style="font-size:12px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; opacity:0.85;">Live Specimen Preview</div>
+          <h3 style="margin:10px 0 8px; font-size:26px; line-height:1.2;">Design accessible interfaces without sacrificing brand color.</h3>
+          <p style="margin:0; font-size:15px;">Body copy at 15px requires a minimum 4.5:1 ratio under WCAG 2.2 AA. A11yGuard audits every frame inside Figma automatically.</p>
+        </div>
+        <div style="margin-top:18px; display:flex; gap:10px; align-items:center;">
+          <span id="previewBtn" style="display:inline-block; padding:9px 14px; border-radius:8px; font-weight:700; font-size:13px; border:2px solid currentColor;">Sample UI Control</span>
+          <span style="font-size:12px; font-weight:600;">18.66px Bold / 24px+ = Large Text</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Built for Product Designers, Design Systems &amp; Agencies</h2>
+    <p class="section-lead">Stop manually sampling layers with an eyedropper before handoff. Run a full WCAG 2.2 compliance sweep in seconds.</p>
+    <div class="features">
+      <div class="feat">
+        <h3>1-Click Hue-Preserving Fixes</h3>
+        <p>Automatically computes the closest accessible shade in the same hue and saturation — never washes out your brand into dull gray.</p>
+      </div>
+      <div class="feat">
+        <h3>WCAG 2.2 Touch Target Checks</h3>
+        <p>Flags interactive buttons, icons, and controls below the 24x24px WCAG 2.2 SC 2.5.8 minimum and 44x44px mobile guidelines.</p>
+      </div>
+      <div class="feat">
+        <h3>Client-Ready HTML/PDF &amp; CSV Reports</h3>
+        <p>Export a scored Accessibility Audit Report (Grade A+ to F) with exact node paths, failing ratios, and hex fixes to send straight to clients.</p>
+      </div>
+      <div class="feat">
+        <h3>Zero Subscriptions · Private by Design</h3>
+        <p>All scanning runs locally inside Figma. Your design files never leave your machine — pay $29 once and own Pro forever.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="pricing" class="section">
+    <h2>Simple Pricing. Pay Once, Use Forever.</h2>
+    <p class="section-lead">Try A11yGuard free on any Figma frame. Upgrade to Pro for full-page audits, batch fixes, and client reports.</p>
+    <div class="pricing">
+      <div class="plan">
+        <div>
+          <div style="font-size:13px; font-weight:700; color:var(--muted); text-transform:uppercase;">Free</div>
+          <div class="price">$0 <span>forever</span></div>
+          <ul>
+            <li>Audit 1 selected frame at a time</li>
+            <li>WCAG 2.2 AA &amp; AAA contrast + alpha compositing</li>
+            <li>24px/44px target size &amp; typography checks</li>
+            <li>3 free 1-click hue-preserving auto-fixes</li>
+          </ul>
+        </div>
+        <a href="https://www.figma.com/community" target="_blank" class="btn btn-outline">Install Free Plugin</a>
+      </div>
+
+      <div class="plan pro">
+        <div>
+          <div style="font-size:13px; font-weight:700; color:#60a5fa; text-transform:uppercase;">Pro License</div>
+          <div class="price">$29 <span>one-time payment</span></div>
+          <ul>
+            <li><b>Full-Page &amp; Multi-Frame Audits</b> in one click</li>
+            <li><b>Unlimited Auto-Fix</b> + <b>Fix All Contrast</b> batch mode</li>
+            <li><b>Export Client Audit Reports</b> (Printable HTML/PDF &amp; CSV)</li>
+            <li><b>Canvas Audit Badges</b> for instant developer handoff</li>
+            <li>All future WCAG 2.2 updates included</li>
+          </ul>
+        </div>
+        <a id="checkoutBtn" href="https://edisonlight744.gumroad.com/l/omiuh" target="_blank" class="btn btn-primary">Buy Pro License ($29)</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    A11yGuard · Automated WCAG 2.2 &amp; ADA Accessibility Auditing for Figma. Built with zero subscriptions.
+  </footer>
+</div>
+
+<script>
+  function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+  function hexToRgb(hex) {
+    const clean = hex.trim().replace(/^#/, '');
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+    const n = parseInt(clean, 16);
+    return { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255 };
+  }
+  function rgbToHex(rgb) {
+    const h = (c) => Math.round(clamp(c, 0, 1) * 255).toString(16).padStart(2, '0').toUpperCase();
+    return '#' + h(rgb.r) + h(rgb.g) + h(rgb.b);
+  }
+  function lum(rgb) {
+    const f = (c) => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    return 0.2126 * f(rgb.r) + 0.7152 * f(rgb.g) + 0.0722 * f(rgb.b);
+  }
+  function contrast(a, b) {
+    const l1 = lum(a), l2 = lum(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  }
+  function rgbToHsl(rgb) {
+    const max = Math.max(rgb.r, rgb.g, rgb.b), min = Math.min(rgb.r, rgb.g, rgb.b);
+    let h = 0, s = 0, l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === rgb.r) h = (rgb.g - rgb.b) / d + (rgb.g < rgb.b ? 6 : 0);
+      else if (max === rgb.g) h = (rgb.b - rgb.r) / d + 2;
+      else h = (rgb.r - rgb.g) / d + 4;
+      h /= 6;
+    }
+    return { h, s, l };
+  }
+  function hslToRgb(hsl) {
+    const { h, s, l } = hsl;
+    if (s === 0) return { r: l, g: l, b: l };
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    const t = (x) => {
+      if (x < 0) x += 1; if (x > 1) x -= 1;
+      if (x < 1 / 6) return p + (q - p) * 6 * x;
+      if (x < 1 / 2) return q;
+      if (x < 2 / 3) return p + (q - p) * (2 / 3 - x) * 6;
+      return p;
+    };
+    return { r: t(h + 1 / 3), g: t(h), b: t(h - 1 / 3) };
+  }
+  function findFix(fg, bg, target) {
+    if (contrast(fg, bg) >= target) return rgbToHex(fg);
+    const base = rgbToHsl(fg), cands = [];
+    if (contrast(hslToRgb({ h: base.h, s: base.s, l: 0 }), bg) >= target) {
+      let lo = 0, hi = base.l;
+      for (let i = 0; i < 24; i++) {
+        const m = (lo + hi) / 2;
+        if (contrast(hslToRgb({ h: base.h, s: base.s, l: m }), bg) >= target) lo = m; else hi = m;
+      }
+      cands.push({ rgb: hslToRgb({ h: base.h, s: base.s, l: lo }), d: Math.abs(base.l - lo) });
+    }
+    if (contrast(hslToRgb({ h: base.h, s: base.s, l: 1 }), bg) >= target) {
+      let lo = base.l, hi = 1;
+      for (let i = 0; i < 24; i++) {
+        const m = (lo + hi) / 2;
+        if (contrast(hslToRgb({ h: base.h, s: base.s, l: m }), bg) >= target) hi = m; else lo = m;
+      }
+      cands.push({ rgb: hslToRgb({ h: base.h, s: base.s, l: hi }), d: Math.abs(hi - base.l) });
+    }
+    if (!cands.length) return contrast({ r: 0, g: 0, b: 0 }, bg) >= contrast({ r: 1, g: 1, b: 1 }, bg) ? '#000000' : '#FFFFFF';
+    cands.sort((a, b) => a.d - b.d);
+    let chosen = hexToRgb(rgbToHex(cands[0].rgb));
+    let l = rgbToHsl(chosen).l;
+    const step = lum(bg) > 0.5 ? -0.01 : 0.01;
+    for (let i = 0; i < 20 && contrast(chosen, bg) < target; i++) {
+      l = clamp(l + step, 0, 1);
+      chosen = hexToRgb(rgbToHex(hslToRgb({ h: base.h, s: base.s, l })));
+    }
+    return rgbToHex(chosen);
+  }
+
+  const fgPicker = document.getElementById('fgPicker');
+  const bgPicker = document.getElementById('bgPicker');
+  const fgHex = document.getElementById('fgHex');
+  const bgHex = document.getElementById('bgHex');
+
+  function setBadge(id, ok) {
+    const el = document.getElementById(id);
+    el.textContent = ok ? 'PASS' : 'FAIL';
+    el.className = ok ? 'pass' : 'fail';
+  }
+
+  function update() {
+    const fg = hexToRgb(fgHex.value);
+    const bg = hexToRgb(bgHex.value);
+    if (!fg || !bg) return;
+    const r = contrast(fg, bg);
+    document.getElementById('ratioVal').textContent = r.toFixed(2) + ':1';
+    const pill = document.getElementById('overallPill');
+    if (r >= 7) { pill.textContent = 'PASSES AAA'; pill.style.background = 'rgba(34,197,94,0.2)'; pill.style.color = '#4ade80'; }
+    else if (r >= 4.5) { pill.textContent = 'PASSES AA'; pill.style.background = 'rgba(34,197,94,0.16)'; pill.style.color = '#86efac'; }
+    else if (r >= 3) { pill.textContent = 'LARGE TEXT / UI ONLY'; pill.style.background = 'rgba(245,158,11,0.2)'; pill.style.color = '#fcd34d'; }
+    else { pill.textContent = 'FAILS WCAG AA'; pill.style.background = 'rgba(239,68,68,0.18)'; pill.style.color = '#fca5a5'; }
+
+    setBadge('bNormAA', r >= 4.5);
+    setBadge('bNormAAA', r >= 7.0);
+    setBadge('bLargeAA', r >= 3.0);
+    setBadge('bUiAA', r >= 3.0);
+
+    const preview = document.getElementById('livePreview');
+    preview.style.background = bgHex.value;
+    preview.style.color = fgHex.value;
+
+    const aaFix = findFix(fg, bg, 4.5);
+    document.getElementById('fixHint').textContent =
+      r >= 4.5 ? 'Already passes WCAG 2.2 AA (4.5:1).' : 'Suggested AA shade: ' + aaFix + ' (same hue).';
+  }
+
+  fgPicker.addEventListener('input', () => { fgHex.value = fgPicker.value.toUpperCase(); update(); });
+  bgPicker.addEventListener('input', () => { bgHex.value = bgPicker.value.toUpperCase(); update(); });
+  fgHex.addEventListener('input', () => { if (hexToRgb(fgHex.value)) { fgPicker.value = fgHex.value; update(); } });
+  bgHex.addEventListener('input', () => { if (hexToRgb(bgHex.value)) { bgPicker.value = bgHex.value; update(); } });
+  document.getElementById('swapBtn').addEventListener('click', () => {
+    const tmp = fgHex.value;
+    fgHex.value = bgHex.value; fgPicker.value = bgHex.value;
+    bgHex.value = tmp; bgPicker.value = tmp;
+    update();
+  });
+  document.getElementById('fixAABtn').addEventListener('click', () => {
+    const fg = hexToRgb(fgHex.value), bg = hexToRgb(bgHex.value);
+    if (!fg || !bg) return;
+    const fixed = findFix(fg, bg, 4.5);
+    fgHex.value = fixed; fgPicker.value = fixed; update();
+  });
+  document.getElementById('fixAAABtn').addEventListener('click', () => {
+    const fg = hexToRgb(fgHex.value), bg = hexToRgb(bgHex.value);
+    if (!fg || !bg) return;
+    const fixed = findFix(fg, bg, 7.0);
+    fgHex.value = fixed; fgPicker.value = fixed; update();
+  });
+
+  update();
+</script>
+</body>
+</html>
