@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>A11yGuard — WCAG 2.2 Auditor</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-2: #162033;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --brand: #3b82f6;
+    --brand-hover: #2563eb;
+    --crit: #ef4444;
+    --warn: #f59e0b;
+    --ok: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .app { display: flex; flex-direction: column; height: 100vh; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 14px; border-bottom: 1px solid var(--border); background: #0b1220;
+  }
+  .brand-wrap { display: flex; align-items: center; gap: 8px; }
+  .logo {
+    width: 24px; height: 24px; border-radius: 6px;
+    background: linear-gradient(135deg, #2563eb, #06b6d4);
+    display: grid; place-items: center; font-weight: 800; font-size: 11px; color: #fff;
+  }
+  .brand-title { font-weight: 700; font-size: 13px; letter-spacing: -0.01em; }
+  .pill {
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+    text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .pill-free { background: rgba(148,163,184,0.18); color: #cbd5e1; }
+  .pill-pro { background: linear-gradient(135deg, #22c55e, #10b981); color: #052e16; }
+  .link-btn {
+    background: transparent; border: 1px solid var(--border); color: var(--text);
+    border-radius: 6px; padding: 5px 9px; font-size: 11px; cursor: pointer; font-weight: 600;
+  }
+  .link-btn:hover { background: var(--panel); }
+
+  .controls {
+    padding: 12px 14px; border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 8px; background: var(--panel-2);
+  }
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn {
+    border: none; border-radius: 8px; padding: 9px 10px; font-size: 12px;
+    font-weight: 700; cursor: pointer; display: inline-flex; align-items: center;
+    justify-content: center; gap: 5px; transition: background 0.15s;
+  }
+  .btn-primary { background: var(--brand); color: #fff; }
+  .btn-primary:hover { background: var(--brand-hover); }
+  .btn-secondary { background: var(--panel); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { background: #26354d; }
+  .btn-sm { padding: 5px 8px; font-size: 11px; border-radius: 6px; }
+
+  .level-row { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .segmented { display: inline-flex; background: #0b1220; border: 1px solid var(--border); border-radius: 6px; padding: 2px; }
+  .segmented button {
+    border: none; background: transparent; color: var(--muted); font-size: 11px; font-weight: 700;
+    padding: 3px 10px; border-radius: 4px; cursor: pointer;
+  }
+  .segmented button.active { background: var(--brand); color: #fff; }
+
+  .content { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+
+  .toast {
+    display: none; padding: 8px 10px; border-radius: 8px; font-size: 11px; font-weight: 600;
+    background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.4); color: #fde68a;
+  }
+  .toast.show { display: block; }
+
+  .score-card {
+    display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+  }
+  .score-circle {
+    width: 60px; height: 60px; border-radius: 50%; border: 4px solid var(--ok);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .score-num { font-size: 19px; font-weight: 800; line-height: 1; }
+  .score-grade { font-size: 10px; color: var(--muted); font-weight: 700; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .kpi { background: #0b1220; border-radius: 7px; padding: 6px 8px; text-align: center; }
+  .kpi b { display: block; font-size: 15px; }
+  .kpi span { font-size: 10px; color: var(--muted); }
+  .c-crit { color: #f87171; }
+  .c-warn { color: #fbbf24; }
+  .c-ok { color: #4ade80; }
+
+  .pro-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pro-bar .btn { flex: 1; min-width: 110px; }
+
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab {
+    background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+    padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .tab.active { background: #e2e8f0; color: #0f172a; border-color: #e2e8f0; }
+
+  .issue {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .issue.fixed { opacity: 0.55; border-color: rgba(34,197,94,0.4); }
+  .issue-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .issue-name { font-weight: 700; font-size: 12px; word-break: break-word; }
+  .issue-path { font-size: 10px; color: var(--muted); }
+  .sev { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; white-space: nowrap; }
+  .sev-critical { background: rgba(239,68,68,0.2); color: #fca5a5; }
+  .sev-warning { background: rgba(245,158,11,0.2); color: #fcd34d; }
+  .issue-msg { color: #cbd5e1; font-size: 11px; }
+  .swatches { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    padding: 3px 7px; border-radius: 5px; font-family: ui-monospace, monospace;
+    font-size: 11px; font-weight: 700; border: 1px solid rgba(255,255,255,0.2);
+  }
+  .issue-actions { display: flex; gap: 6px; justify-content: flex-end; }
+
+  .empty {
+    text-align: center; padding: 28px 16px; color: var(--muted);
+    background: var(--panel); border: 1px dashed var(--border); border-radius: 10px;
+  }
+  .empty h3 { margin: 0 0 6px; color: var(--text); font-size: 14px; }
+
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0; background: rgba(2,6,23,0.78);
+    align-items: center; justify-content: center; padding: 16px; z-index: 20;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 370px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .modal h3 { margin: 0; font-size: 15px; }
+  .modal p { margin: 0; font-size: 12px; color: #cbd5e1; }
+  .modal ul { margin: 0; padding-left: 18px; font-size: 11px; color: #cbd5e1; display: grid; gap: 4px; }
+  .input {
+    width: 100%; background: #0b1220; border: 1px solid var(--border); color: var(--text);
+    border-radius: 7px; padding: 8px 10px; font-size: 12px;
+  }
+  .license-status { font-size: 11px; min-height: 16px; }
+  .footer-bar {
+    padding: 8px 14px; border-top: 1px solid var(--border); background: #0b1220;
+    display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand-wrap">
+      <div class="logo">A11y</div>
+      <div>
+        <div class="brand-title">A11yGuard <span id="planPill" class="pill pill-free">FREE</span></div>
+      </div>
+    </div>
+    <button id="openProBtn" class="link-btn">Unlock Pro ($29)</button>
+  </div>
+
+  <div class="controls">
+    <div class="btn-row">
+      <button id="scanSelectionBtn" class="btn btn-primary">Scan Selection</button>
+      <button id="scanPageBtn" class="btn btn-secondary">Scan Full Page (Pro)</button>
+    </div>
+    <div class="level-row">
+      <span>Standard target:</span>
+      <div class="segmented">
+        <button id="lvlAA" class="active">WCAG 2.2 AA</button>
+        <button id="lvlAAA">WCAG 2.2 AAA</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div id="toast" class="toast"></div>
+
+    <div id="emptyState" class="empty">
+      <h3>Ready to Audit for WCAG 2.2 &amp; ADA</h3>
+      <p>Select any frame in Figma and click <b>Scan Selection</b> to check color contrast, 24px/44px touch targets, and readability — with 1-click hue-preserving fixes.</p>
+    </div>
+
+    <div id="resultsWrap" style="display:none; flex-direction:column; gap:10px;">
+      <div class="score-card">
+        <div id="scoreCircle" class="score-circle">
+          <div id="scoreNum" class="score-num">100</div>
+          <div id="scoreGrade" class="score-grade">A+</div>
+        </div>
+        <div>
+          <div id="scopeTitle" style="font-weight:700; margin-bottom:6px; font-size:11px; color:#cbd5e1;"></div>
+          <div class="kpis">
+            <div class="kpi"><b id="kpiCrit" class="c-crit">0</b><span>Critical</span></div>
+            <div class="kpi"><b id="kpiWarn" class="c-warn">0</b><span>Warnings</span></div>
+            <div class="kpi"><b id="kpiOk" class="c-ok">0</b><span>Passed</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pro-bar">
+        <button id="fixAllBtn" class="btn btn-primary btn-sm">Fix All Contrast (Pro)</button>
+        <button id="annotateBtn" class="btn btn-secondary btn-sm">Canvas Badges (Pro)</button>
+        <button id="exportHtmlBtn" class="btn btn-secondary btn-sm">Report HTML/PDF</button>
+        <button id="exportCsvBtn" class="btn btn-secondary btn-sm">Export CSV</button>
+      </div>
+
+      <div class="tabs" id="filterTabs">
+        <button class="tab active" data-filter="all">All</button>
+        <button class="tab" data-filter="contrast">Contrast</button>
+        <button class="tab" data-filter="target-size">Touch Targets</button>
+        <button class="tab" data-filter="typography">Typography</button>
+      </div>
+
+      <div id="issuesList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span id="freeQuotaText">Free auto-fixes: 0/3 used</span>
+    <button id="clearBadgesBtn" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:10px;text-decoration:underline;">Clear canvas badges</button>
+  </div>
+</div>
+
+<!-- Pro / License Modal -->
+<div id="proModal" class="modal-backdrop">
+  <div class="modal">
+    <h3 id="modalTitle">Unlock A11yGuard Pro ($29 one-time)</h3>
+    <p id="modalDesc">No recurring subscription. Pay once and use forever on unlimited Figma files.</p>
+    <ul>
+      <li><b>Full-Page &amp; Multi-Frame Audits</b> in one click</li>
+      <li><b>Unlimited 1-Click Auto-Fix</b> + <b>Fix All Contrast</b> batch mode</li>
+      <li><b>Client-Ready Audit Reports</b> (printable HTML/PDF &amp; CSV)</li>
+      <li><b>Canvas WCAG Callout Badges</b> for dev handoff</li>
+    </ul>
+    <a id="buyLink" href="https://edisonlight744.gumroad.com/l/omiuh" target="_blank" class="btn btn-primary" style="text-decoration:none;">Get Pro License Key ($29)</a>
+    <div style="border-top:1px solid var(--border); padding-top:10px; display:flex; flex-direction:column; gap:6px;">
+      <label style="font-size:11px; color:var(--muted);">Already purchased? Paste your Gumroad license key:</label>
+      <input id="licenseInput" class="input" type="text" placeholder="XXXX-XXXX-XXXX-XXXX" />
+      <div id="licenseStatus" class="license-status"></div>
+      <div style="display:flex; gap:6px;">
+        <button id="verifyLicenseBtn" class="btn btn-secondary btn-sm" style="flex:1;">Activate Key</button>
+        <button id="closeModalBtn" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  var uiState = {
+    isPro: false,
+    freeFixesUsed: 0,
+    freeFixLimit: 3,
+    targetLevel: 'AA',
+    config: { priceUsd: 29, gumroadProductId: 'RXi4MQFsh9nQSrcFa4so8A==', gumroadCheckoutUrl: 'https://edisonlight744.gumroad.com/l/omiuh' },
+    report: null,
+    filter: 'all',
+    fixedIds: {}
+  };
+
+  function post(msg) {
+    parent.postMessage({ pluginMessage: msg }, '*');
+  }
+
+  function showToast(text) {
+    var el = document.getElementById('toast');
+    el.textContent = text;
+    el.classList.add('show');
+    setTimeout(function () { el.classList.remove('show'); }, 4500);
+  }
+
+  function updateHeader() {
+    var pill = document.getElementById('planPill');
+    var proBtn = document.getElementById('openProBtn');
+    var quota = document.getElementById('freeQuotaText');
+    var buyLink = document.getElementById('buyLink');
+
+    buyLink.href = uiState.config.gumroadCheckoutUrl || 'https://edisonlight744.gumroad.com/l/omiuh';
+    buyLink.textContent = 'Get Pro License Key ($' + (uiState.config.priceUsd || 29) + ')';
+
+    if (uiState.isPro) {
+      pill.textContent = 'PRO';
+      pill.className = 'pill pill-pro';
+      proBtn.textContent = 'License Active';
+      quota.textContent = 'Pro unlocked · Unlimited fixes & reports';
+    } else {
+      pill.textContent = 'FREE';
+      pill.className = 'pill pill-free';
+      proBtn.textContent = 'Unlock Pro ($' + (uiState.config.priceUsd || 29) + ')';
+      quota.textContent = 'Free auto-fixes: ' + uiState.freeFixesUsed + '/' + uiState.freeFixLimit + ' used';
+    }
+
+    document.getElementById('lvlAA').classList.toggle('active', uiState.targetLevel === 'AA');
+    document.getElementById('lvlAAA').classList.toggle('active', uiState.targetLevel === 'AAA');
+  }
+
+  function renderIssues() {
+    var report = uiState.report;
+    if (!report) return;
+
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('resultsWrap').style.display = 'flex';
+
+    var s = report.summary;
+    document.getElementById('scoreNum').textContent = s.score;
+    document.getElementById('scoreGrade').textContent = s.grade;
+    document.getElementById('scopeTitle').textContent = report.scopeLabel + ' · ' + report.nodesScanned + ' layers scanned';
+    document.getElementById('kpiCrit').textContent = s.criticalCount;
+    document.getElementById('kpiWarn').textContent = s.warningCount;
+    document.getElementById('kpiOk').textContent = s.passedChecks;
+
+    var circle = document.getElementById('scoreCircle');
+    circle.style.borderColor = s.score >= 85 ? '#22c55e' : s.score >= 65 ? '#f59e0b' : '#ef4444';
+
+    var list = document.getElementById('issuesList');
+    list.innerHTML = '';
+
+    var filtered = report.issues.filter(function (iss) {
+      return uiState.filter === 'all' || iss.category === uiState.filter;
+    });
+
+    if (filtered.length === 0) {
+      list.innerHTML = '<div class="empty"><h3>No issues in this view</h3><p>All checked layers pass this filter.</p></div>';
+      return;
+    }
+
+    filtered.forEach(function (iss) {
+      var card = document.createElement('div');
+      card.className = 'issue' + (uiState.fixedIds[iss.id] ? ' fixed' : '');
+
+      var swatchBlock = '';
+      if (iss.fgHex && iss.bgHex) {
+        swatchBlock =
+          '<div class="swatches">' +
+          '<span class="chip" style="background:' + iss.bgHex + ';color:' + iss.fgHex + '">Aa ' + iss.fgHex + ' (' + iss.ratio + ':1)</span>' +
+          (iss.suggestedHex
+            ? '<span style="color:#94a3b8;font-weight:700;">-></span>' +
+              '<span class="chip" style="background:' + iss.bgHex + ';color:' + iss.suggestedHex + '">Aa ' + iss.suggestedHex + ' (' + iss.suggestedRatio + ':1)</span>'
+            : '') +
+          '</div>';
+      }
+
+      card.innerHTML =
+        '<div class="issue-head">' +
+          '<div><div class="issue-name"></div><div class="issue-path"></div></div>' +
+          '<span class="sev sev-' + iss.severity + '">' + iss.severity + '</span>' +
+        '</div>' +
+        '<div class="issue-msg"></div>' +
+        swatchBlock +
+        '<div class="issue-actions">' +
+          '<button class="btn btn-secondary btn-sm js-locate">Locate</button>' +
+          (iss.fixable && iss.suggestedHex
+            ? '<button class="btn btn-primary btn-sm js-fix">' + (uiState.fixedIds[iss.id] ? 'Fixed' : '1-Click Fix') + '</button>'
+            : '') +
+        '</div>';
+
+      card.querySelector('.issue-name').textContent = iss.nodeName;
+      card.querySelector('.issue-path').textContent = (iss.path ? iss.path + ' · ' : '') + iss.criterion;
+      card.querySelector('.issue-msg').textContent = iss.message;
+
+      card.querySelector('.js-locate').addEventListener('click', function () {
+        post({ type: 'focus-node', nodeId: iss.nodeId });
+      });
+
+      var fixBtn = card.querySelector('.js-fix');
+      if (fixBtn) {
+        fixBtn.addEventListener('click', function () {
+          post({ type: 'fix-issue', issueId: iss.id, nodeId: iss.nodeId, suggestedHex: iss.suggestedHex });
+        });
+      }
+
+      list.appendChild(card);
+    });
+  }
+
+  function openProModal(title, desc) {
+    document.getElementById('modalTitle').textContent = title || 'Unlock A11yGuard Pro ($' + (uiState.config.priceUsd || 29) + ' one-time)';
+    document.getElementById('modalDesc').textContent = desc || 'No recurring subscription. Pay once and use forever on unlimited Figma files.';
+    document.getElementById('licenseStatus').textContent = '';
+    document.getElementById('proModal').classList.add('open');
+  }
+
+  async function verifyGumroadLicense(key) {
+    var statusEl = document.getElementById('licenseStatus');
+    var cleanKey = String(key || '').trim();
+    if (!cleanKey) {
+      statusEl.style.color = '#fca5a5';
+      statusEl.textContent = 'Please enter a license key.';
+      return;
+    }
+
+    var productId = uiState.config.gumroadProductId || '';
+    if (!productId || productId.indexOf('REPLACE_') === 0) {
+      statusEl.style.color = '#fcd34d';
+      statusEl.textContent = 'Gumroad Product ID is not configured yet in config.json.';
+      return;
+    }
+
+    statusEl.style.color = '#93c5fd';
+    statusEl.textContent = 'Verifying license with Gumroad...';
+
+    try {
+      var body = new URLSearchParams();
+      body.append('product_id', productId);
+      body.append('license_key', cleanKey);
+      body.append('increment_uses_count', 'true');
+
+      var res = await fetch('https://api.gumroad.com/v2/licenses/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString()
+      });
+      var data = await res.json();
+      if (data && data.success && !(data.purchase && data.purchase.refunded) && !(data.purchase && data.purchase.chargebacked)) {
+        statusEl.style.color = '#4ade80';
+        statusEl.textContent = 'License verified! Unlocking Pro...';
+        post({ type: 'save-license', key: cleanKey });
+        setTimeout(function () { document.getElementById('proModal').classList.remove('open'); }, 600);
+      } else {
+        statusEl.style.color = '#fca5a5';
+        statusEl.textContent = (data && data.message) || 'Invalid or refunded license key.';
+      }
+    } catch (err) {
+      statusEl.style.color = '#fca5a5';
+      statusEl.textContent = 'Network error verifying key. Please try again.';
+    }
+  }
+
+  function downloadFile(filename, mime, content) {
+    var blob = new Blob([content], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  document.getElementById('scanSelectionBtn').addEventListener('click', function () {
+    uiState.fixedIds = {};
+    post({ type: 'scan-selection' });
+  });
+  document.getElementById('scanPageBtn').addEventListener('click', function () {
+    uiState.fixedIds = {};
+    post({ type: 'scan-page' });
+  });
+  document.getElementById('lvlAA').addEventListener('click', function () {
+    post({ type: 'set-target-level', level: 'AA' });
+  });
+  document.getElementById('lvlAAA').addEventListener('click', function () {
+    post({ type: 'set-target-level', level: 'AAA' });
+  });
+  document.getElementById('fixAllBtn').addEventListener('click', function () {
+    post({ type: 'fix-all' });
+  });
+  document.getElementById('annotateBtn').addEventListener('click', function () {
+    post({ type: 'annotate-canvas' });
+  });
+  document.getElementById('clearBadgesBtn').addEventListener('click', function () {
+    post({ type: 'clear-annotations' });
+  });
+  document.getElementById('exportHtmlBtn').addEventListener('click', function () {
+    post({ type: 'export-report', format: 'html' });
+  });
+  document.getElementById('exportCsvBtn').addEventListener('click', function () {
+    post({ type: 'export-report', format: 'csv' });
+  });
+  document.getElementById('openProBtn').addEventListener('click', function () {
+    openProModal();
+  });
+  document.getElementById('closeModalBtn').addEventListener('click', function () {
+    document.getElementById('proModal').classList.remove('open');
+  });
+  document.getElementById('verifyLicenseBtn').addEventListener('click', function () {
+    verifyGumroadLicense(document.getElementById('licenseInput').value);
+  });
+
+  document.querySelectorAll('#filterTabs .tab').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('#filterTabs .tab').forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      uiState.filter = btn.getAttribute('data-filter');
+      renderIssues();
+    });
+  });
+
+  window.onmessage = function (event) {
+    var msg = event.data && event.data.pluginMessage;
+    if (!msg) return;
+    if (msg.type === 'init-state') {
+      uiState.isPro = msg.state.isPro;
+      uiState.freeFixesUsed = msg.state.freeFixesUsed;
+      uiState.freeFixLimit = msg.state.freeFixLimit;
+      uiState.targetLevel = msg.state.targetLevel;
+      uiState.config = msg.state.config || uiState.config;
+      updateHeader();
+    } else if (msg.type === 'scan-result') {
+      uiState.report = msg.report;
+      renderIssues();
+    } else if (msg.type === 'issue-fixed') {
+      uiState.fixedIds[msg.issueId] = true;
+      renderIssues();
+    } else if (msg.type === 'fix-all-done') {
+      post({ type: 'scan-selection' });
+    } else if (msg.type === 'pro-required') {
+      openProModal('Pro Feature: ' + msg.feature, msg.detail);
+    } else if (msg.type === 'toast') {
+      showToast(msg.text);
+    } else if (msg.type === 'download-file') {
+      downloadFile(msg.filename, msg.mime, msg.content);
+    }
+  };
+</script>
+</body>
+</html>
